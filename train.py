@@ -39,6 +39,8 @@ eval_iters = 200
 eval_only = False # if True, script exits right after the first eval
 always_save_checkpoint = True # if True, always save a checkpoint after each eval
 init_from = 'scratch' # 'scratch' or 'resume' or 'gpt2*'
+seed = 1337 # random seed; overrides the hardcoded default
+log_file = '' # if set, append CSV rows (iter,train_loss,val_loss) here
 # wandb logging
 wandb_log = False # disabled by default
 wandb_project = 'owt'
@@ -103,7 +105,7 @@ print(f"tokens per iteration will be: {tokens_per_iter:,}")
 
 if master_process:
     os.makedirs(out_dir, exist_ok=True)
-torch.manual_seed(1337 + seed_offset)
+torch.manual_seed(seed + seed_offset)
 torch.backends.cuda.matmul.allow_tf32 = True # allow tf32 on matmul
 torch.backends.cudnn.allow_tf32 = True # allow tf32 on cudnn
 device_type = 'cuda' if 'cuda' in device else 'cpu' # for later use in torch.autocast
@@ -263,6 +265,9 @@ while True:
     if iter_num % eval_interval == 0 and master_process:
         losses = estimate_loss()
         print(f"step {iter_num}: train loss {losses['train']:.4f}, val loss {losses['val']:.4f}")
+        if log_file:
+            with open(log_file, 'a') as _lf:
+                _lf.write(f"{iter_num},{losses['train']:.6f},{losses['val']:.6f}\n")
         if wandb_log:
             wandb.log({
                 "iter": iter_num,
